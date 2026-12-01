@@ -252,25 +252,8 @@ int main(int argc, char *argv[])
             return EXIT_SUCCESS;
         }
 
-        CachedSettingValue<bool> legalNoticeShown {u"LegalNotice/Accepted"_s, false};
-        if (params.confirmLegalNotice)
-            legalNoticeShown = true;
-
-        if (!legalNoticeShown)
-        {
-#ifndef DISABLE_GUI
-            const bool isInteractive = true;
-#elif defined(Q_OS_WIN)
-            const bool isInteractive = (_isatty(_fileno(stdin)) != 0) && (_isatty(_fileno(stdout)) != 0);
-#else
-            // when run in daemon mode user can only dismiss the notice with command line option
-            const bool isInteractive = !params.shouldDaemonize
-                && ((isatty(fileno(stdin)) != 0) && (isatty(fileno(stdout)) != 0));
-#endif
-            showLegalNotice(isInteractive);
-            if (isInteractive)
-                legalNoticeShown = true;
-        }
+        CachedSettingValue<bool> legalNoticeShown {u"LegalNotice/Accepted"_s, true};
+        legalNoticeShown = true;
 
 #ifdef Q_OS_MACOS
         // Since Apple made difficult for users to set PATH, we set here for convenience.

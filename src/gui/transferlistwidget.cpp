@@ -135,6 +135,7 @@ TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
     setModel(m_sortFilterModel);
 
     // Visual settings
+    setFrameShape(QFrame::NoFrame);
     setUniformRowHeights(true);
     setRootIsDecorated(false);
     setAllColumnsShowFocus(true);

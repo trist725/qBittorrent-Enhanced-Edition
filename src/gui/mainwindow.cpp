@@ -226,15 +226,19 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     connect(BitTorrent::Session::instance(), &BitTorrent::Session::speedLimitModeChanged, this, &MainWindow::updateAltSpeedsBtn);
 
+    m_ui->toolBar->setIconSize(QSize(20, 20));
+
     qDebug("create tabWidget");
     m_tabs = new HidableTabWidget(this);
     connect(m_tabs.data(), &QTabWidget::currentChanged, this, &MainWindow::tabChanged);
 
     m_splitter = new QSplitter(Qt::Horizontal, this);
+    m_splitter->setHandleWidth(6);
 
     auto *hSplitter = new QSplitter(Qt::Vertical, this);
     hSplitter->setChildrenCollapsible(false);
     hSplitter->setFrameShape(QFrame::NoFrame);
+    hSplitter->setHandleWidth(6);
 
     // Torrent filter
     auto *columnFilterSpacer = new QWidget;
@@ -242,7 +246,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_columnFilterEdit = new LineEdit;
     m_columnFilterEdit->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_columnFilterEdit->setFixedWidth(200);
+    m_columnFilterEdit->setFixedWidth(220);
     m_columnFilterEdit->setPlaceholderText(tr("Filter torrents..."));
     m_columnFilterEdit->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(m_columnFilterEdit, &QWidget::customContextMenuRequested, this, &MainWindow::showFilterContextMenu);
@@ -250,7 +254,8 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_columnFilterComboBox = new QComboBox;
 
     QHBoxLayout *columnFilterLayout = new QHBoxLayout;
-    columnFilterLayout->setContentsMargins(0, 0, 0, 0);
+    columnFilterLayout->setContentsMargins(4, 0, 2, 0);
+    columnFilterLayout->setSpacing(6);
     columnFilterLayout->addWidget(columnFilterSpacer);
     columnFilterLayout->addWidget(m_columnFilterEdit);
     columnFilterLayout->addWidget(new QLabel(tr("Filter by:")), 0);
@@ -258,11 +263,11 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_columnFilterWidget = new QWidget(this);
     m_columnFilterWidget->setLayout(columnFilterLayout);
-    m_columnFilterAction = m_ui->toolBar->insertWidget(m_ui->actionLock, m_columnFilterWidget);
 
     auto *spacer = new QWidget(this);
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    m_ui->toolBar->insertWidget(m_columnFilterAction, spacer);
+    m_ui->toolBar->addWidget(spacer);
+    m_columnFilterAction = m_ui->toolBar->addWidget(m_columnFilterWidget);
 
     // Transfer List tab
     m_transferListWidget = new TransferListWidget(app, this);
@@ -305,7 +310,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_ui->centralWidgetLayout->addWidget(m_tabs);
 
-    m_queueSeparator = m_ui->toolBar->insertSeparator(m_ui->actionTopQueuePos);
+    m_queueSeparator = nullptr;
     m_queueSeparatorMenu = m_ui->menuEdit->insertSeparator(m_ui->actionTopQueuePos);
 
 #ifdef Q_OS_MACOS
@@ -343,15 +348,9 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     connect(m_ui->actionMinimize, &QAction::triggered, this, &MainWindow::minimizeWindow);
     connect(m_ui->actionUseAlternativeSpeedLimits, &QAction::triggered, this, &MainWindow::toggleAlternativeSpeeds);
 
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
-    connect(m_ui->actionCheckForUpdates, &QAction::triggered, this, [this]() { checkProgramUpdate(true); });
-
-    // trigger an early check on startup
-    if (pref->isUpdateCheckEnabled())
-        checkProgramUpdate(false);
-#else
     m_ui->actionCheckForUpdates->setVisible(false);
-#endif
+    m_ui->actionDocumentation->setVisible(false);
+    m_ui->actionDonateMoney->setVisible(false);
 
     // Certain menu items should reside at specific places on macOS.
     // Qt partially does it on its own, but updates and different languages require tuning.
@@ -397,7 +396,8 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_ui->actionTopToolBar->setChecked(pref->isToolbarDisplayed());
     m_ui->actionShowStatusbar->setChecked(pref->isStatusbarDisplayed());
     m_ui->actionSpeedInTitleBar->setChecked(pref->speedInTitleBar());
-    m_ui->actionRSSReader->setChecked(pref->isRSSWidgetEnabled());
+    m_ui->actionRSSReader->setChecked(false);
+    m_ui->actionRSSReader->setVisible(false);
     m_ui->actionSearchWidget->setChecked(pref->isSearchEnabled());
     m_ui->actionExecutionLogs->setChecked(isExecutionLogEnabled());
 
@@ -407,7 +407,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_ui->actionWarningMessages->setChecked(flags.testFlag(Log::WARNING));
     m_ui->actionCriticalMessages->setChecked(flags.testFlag(Log::CRITICAL));
 
-    displayRSSTab(m_ui->actionRSSReader->isChecked());
+    displayRSSTab(false);
     on_actionExecutionLogs_triggered(m_ui->actionExecutionLogs->isChecked());
     on_actionNormalMessages_triggered(m_ui->actionNormalMessages->isChecked());
     on_actionInformationMessages_triggered(m_ui->actionInformationMessages->isChecked());
@@ -447,13 +447,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     loadSettings();
 
     populateDesktopIntegrationMenu();
-#ifndef Q_OS_MACOS
-    m_ui->actionLock->setVisible(app->desktopIntegration()->isActive());
-    connect(app->desktopIntegration(), &DesktopIntegration::stateChanged, this, [this, app]()
-    {
-        m_ui->actionLock->setVisible(app->desktopIntegration()->isActive());
-    });
-#endif
+    m_ui->actionLock->setVisible(false);
     connect(app->desktopIntegration(), &DesktopIntegration::notificationClicked, this, &MainWindow::desktopNotificationClicked);
     connect(app->desktopIntegration(), &DesktopIntegration::activationRequested, this, [this]()
     {
@@ -1455,7 +1449,8 @@ void MainWindow::loadPreferences()
             m_ui->actionIncreaseQueuePos->setVisible(true);
             m_ui->actionTopQueuePos->setVisible(true);
             m_ui->actionBottomQueuePos->setVisible(true);
-            m_queueSeparator->setVisible(true);
+            if (m_queueSeparator)
+                m_queueSeparator->setVisible(true);
             m_queueSeparatorMenu->setVisible(true);
         }
     }
@@ -1468,32 +1463,14 @@ void MainWindow::loadPreferences()
             m_ui->actionIncreaseQueuePos->setVisible(false);
             m_ui->actionTopQueuePos->setVisible(false);
             m_ui->actionBottomQueuePos->setVisible(false);
-            m_queueSeparator->setVisible(false);
+            if (m_queueSeparator)
+                m_queueSeparator->setVisible(false);
             m_queueSeparatorMenu->setVisible(false);
         }
     }
 
     // Torrent properties
     m_propertiesWidget->reloadPreferences();
-
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
-    if (pref->isUpdateCheckEnabled())
-    {
-        if (!m_programUpdateTimer)
-        {
-            m_programUpdateTimer = new QTimer(this);
-            m_programUpdateTimer->setInterval(24h);
-            m_programUpdateTimer->setSingleShot(true);
-            connect(m_programUpdateTimer, &QTimer::timeout, this, [this]() { checkProgramUpdate(false); });
-            m_programUpdateTimer->start();
-        }
-    }
-    else
-    {
-        delete m_programUpdateTimer;
-        m_programUpdateTimer = nullptr;
-    }
-#endif
 
 #ifdef Q_OS_MACOS
     // Clear dock badge immediately if speed display is disabled

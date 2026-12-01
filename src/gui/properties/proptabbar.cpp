@@ -40,8 +40,19 @@ PropTabBar::PropTabBar(QWidget *parent)
     : QHBoxLayout(parent)
 {
     setAlignment(Qt::AlignLeft | Qt::AlignCenter);
-    setSpacing(3);
+    setSpacing(6);
     m_btnGroup = new QButtonGroup(this);
+    m_btnGroup->setExclusive(false);
+
+    const auto styleTabButton = [](QPushButton *btn)
+    {
+        btn->setObjectName(u"propTabButton"_s);
+        btn->setCheckable(true);
+        btn->setFlat(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setFocusPolicy(Qt::NoFocus);
+    };
+
     // General tab
     QPushButton *mainInfosButton = new QPushButton(
 #ifndef Q_OS_MACOS
@@ -49,6 +60,7 @@ PropTabBar::PropTabBar(QWidget *parent)
 #endif
             tr("General"), parent);
     mainInfosButton->setShortcut(Qt::ALT | Qt::Key_G);
+    styleTabButton(mainInfosButton);
     addWidget(mainInfosButton);
     m_btnGroup->addButton(mainInfosButton, MainTab);
     // Trackers tab
@@ -58,6 +70,7 @@ PropTabBar::PropTabBar(QWidget *parent)
 #endif
             tr("Trackers"), parent);
     trackersButton->setShortcut(Qt::ALT | Qt::Key_C);
+    styleTabButton(trackersButton);
     addWidget(trackersButton);
     m_btnGroup->addButton(trackersButton, TrackersTab);
     // Peers tab
@@ -67,6 +80,7 @@ PropTabBar::PropTabBar(QWidget *parent)
 #endif
             tr("Peers"), parent);
     peersButton->setShortcut(Qt::ALT | Qt::Key_R);
+    styleTabButton(peersButton);
     addWidget(peersButton);
     m_btnGroup->addButton(peersButton, PeersTab);
     // URL seeds tab
@@ -76,6 +90,7 @@ PropTabBar::PropTabBar(QWidget *parent)
 #endif
             tr("HTTP Sources"), parent);
     URLSeedsButton->setShortcut(Qt::ALT | Qt::Key_B);
+    styleTabButton(URLSeedsButton);
     addWidget(URLSeedsButton);
     m_btnGroup->addButton(URLSeedsButton, URLSeedsTab);
     // Files tab
@@ -85,6 +100,7 @@ PropTabBar::PropTabBar(QWidget *parent)
 #endif
             tr("Content"), parent);
     filesButton->setShortcut(Qt::ALT | Qt::Key_Z);
+    styleTabButton(filesButton);
     addWidget(filesButton);
     m_btnGroup->addButton(filesButton, FilesTab);
     // Spacer
@@ -96,6 +112,7 @@ PropTabBar::PropTabBar(QWidget *parent)
 #endif
             tr("Speed"), parent);
     speedButton->setShortcut(Qt::ALT | Qt::Key_D);
+    styleTabButton(speedButton);
     addWidget(speedButton);
     m_btnGroup->addButton(speedButton, SpeedTab);
     // SIGNAL/SLOT
@@ -117,7 +134,7 @@ void PropTabBar::setCurrentIndex(int index)
     {
         if (m_currentIndex >= 0)
         {
-          m_btnGroup->button(m_currentIndex)->setDown(false);
+          m_btnGroup->button(m_currentIndex)->setChecked(false);
           m_currentIndex = -1;
           emit visibilityToggled(false);
         }
@@ -126,7 +143,7 @@ void PropTabBar::setCurrentIndex(int index)
     // Unselect previous tab
     if (m_currentIndex >= 0)
     {
-        m_btnGroup->button(m_currentIndex)->setDown(false);
+        m_btnGroup->button(m_currentIndex)->setChecked(false);
     }
     else
     {
@@ -134,7 +151,7 @@ void PropTabBar::setCurrentIndex(int index)
         emit visibilityToggled(true);
     }
     // Select the new button
-    m_btnGroup->button(index)->setDown(true);
+    m_btnGroup->button(index)->setChecked(true);
     m_currentIndex = index;
     // Emit the signal
     emit tabChanged(index);

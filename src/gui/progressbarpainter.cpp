@@ -29,14 +29,16 @@
 
 #include "progressbarpainter.h"
 
-#include <QPainter>
-#include <QPalette>
-#include <QStyleOptionProgressBar>
-#include <QStyleOptionViewItem>
+#include <algorithm>
 
-#if (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
-#include <QProxyStyle>
-#endif
+#include <QApplication>
+#include <QFont>
+#include <QLinearGradient>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPalette>
+#include <QStyle>
+#include <QStyleOptionViewItem>
 
 #include "base/global.h"
 #include "gui/uithememanager.h"
@@ -44,47 +46,87 @@
 ProgressBarPainter::ProgressBarPainter(QObject *parent)
     : QObject(parent)
 {
-#if (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
-    auto *fusionStyle = new QProxyStyle(u"fusion"_s);
-    fusionStyle->setParent(&m_dummyProgressBar);
-    m_dummyProgressBar.setStyle(fusionStyle);
-#endif
-
     applyUITheme();
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, &ProgressBarPainter::applyUITheme);
 }
 
 void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &option, const QString &text, const int progress, const QColor &color) const
 {
-    QStyleOptionProgressBar styleOption;
-    styleOption.initFrom(&m_dummyProgressBar);
-    // QStyleOptionProgressBar fields
-    styleOption.maximum = 100;
-    styleOption.minimum = 0;
-    styleOption.progress = progress;
-    styleOption.text = text;
-    styleOption.textVisible = true;
-    // QStyleOption fields
-    styleOption.rect = option.rect.adjusted(0, 1, 0, -1);
-    // Qt 6 requires QStyle::State_Horizontal to be set for correctly drawing horizontal progress bar
-    styleOption.state = option.state | QStyle::State_Horizontal;
-
-    const bool isEnabled = option.state.testFlag(QStyle::State_Enabled);
-    styleOption.palette.setCurrentColorGroup(isEnabled ? QPalette::Active : QPalette::Disabled);
-
-    if (color.isValid())
-    {
-        styleOption.palette.setColor(QPalette::Highlight, color);
-    }
-    else if (m_chunkColor.isValid())
-    {
-        styleOption.palette.setColor(QPalette::Highlight, m_chunkColor);
-    }
-
     painter->save();
-    const QStyle *style = m_dummyProgressBar.style();
-    style->drawPrimitive(QStyle::PE_PanelItemViewItem, &option, painter, option.widget);
-    style->drawControl(QStyle::CE_ProgressBar, &styleOption, painter, &m_dummyProgressBar);
+
+    const QStyle *widgetStyle = option.widget ? option.widget->style() : QApplication::style();
+    widgetStyle->drawPrimitive(QStyle::PE_PanelItemViewItem, &option, painter, option.widget);
+
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    const bool dark = (option.palette.color(QPalette::Base).lightness() < 127);
+    const bool isEnabled = option.state.testFlag(QStyle::State_Enabled);
+    const int clampedProgress = std::clamp(progress, 0, 100);
+
+    const int barHeight = std::min(18, std::max(12, option.rect.height() - 10));
+    const int yOffset = (option.rect.height() - barHeight) / 2;
+    const QRectF barRect = QRectF(option.rect.adjusted(6, yOffset, -6, -yOffset));
+    const qreal radius = barHeight / 2.0;
+
+    // Draw rounded pill track
+    QPainterPath trackPath;
+    trackPath.addRoundedRect(barRect, radius, radius);
+    const QColor trackColor = dark ? QColor(51, 65, 85, 190) : QColor(226, 232, 240);
+    painter->fillPath(trackPath, trackColor);
+
+    // Draw rounded pill fill
+    if (clampedProgress > 0 && barRect.width() > 4.0)
+    {
+        const qreal fillWidth = std::max(barRect.height(), barRect.width() * (clampedProgress / 100.0));
+        const QRectF fillRect(barRect.left(), barRect.top(), std::min(barRect.width(), fillWidth), barRect.height());
+
+        QLinearGradient grad(fillRect.topLeft(), fillRect.topRight());
+        if (!isEnabled)
+        {
+            const QColor muted = dark ? QColor(100, 116, 139) : QColor(148, 163, 184);
+            grad.setColorAt(0.0, muted);
+            grad.setColorAt(1.0, muted.darker(108));
+        }
+        else if (clampedProgress >= 100)
+        {
+            grad.setColorAt(0.0, QColor(16, 185, 129));
+            grad.setColorAt(1.0, QColor(5, 150, 105));
+        }
+        else if (color.isValid())
+        {
+            grad.setColorAt(0.0, color.lighter(110));
+            grad.setColorAt(1.0, color);
+        }
+        else
+        {
+            grad.setColorAt(0.0, QColor(59, 130, 246));
+            grad.setColorAt(1.0, QColor(37, 99, 235));
+        }
+
+        painter->save();
+        painter->setClipPath(trackPath);
+        QPainterPath fillPath;
+        fillPath.addRoundedRect(fillRect, radius, radius);
+        painter->fillPath(fillPath, grad);
+        painter->restore();
+    }
+
+    // Draw crisp centered percentage text
+    QFont font = option.font;
+    if (font.pointSizeF() > 8.5)
+        font.setPointSizeF(font.pointSizeF() - 0.5);
+    font.setWeight(QFont::Medium);
+    painter->setFont(font);
+
+    QColor textColor;
+    if (clampedProgress >= 55 && isEnabled)
+        textColor = QColor(255, 255, 255);
+    else
+        textColor = dark ? QColor(241, 245, 249) : QColor(30, 41, 59);
+
+    painter->setPen(textColor);
+    painter->drawText(barRect, Qt::AlignCenter, text);
+
     painter->restore();
 }
 

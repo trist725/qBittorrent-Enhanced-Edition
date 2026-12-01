@@ -46,21 +46,23 @@ namespace
     QWidget *createSeparator(QWidget *parent)
     {
         auto *separator = new QFrame(parent);
-        separator->setFrameStyle(QFrame::VLine);
-#ifndef Q_OS_MACOS
-        separator->setFrameShadow(QFrame::Raised);
-#endif
+        separator->setObjectName(u"statusSeparator"_s);
+        separator->setFrameShape(QFrame::VLine);
+        separator->setFrameShadow(QFrame::Plain);
+        separator->setFixedWidth(1);
+        separator->setFixedHeight(14);
         return separator;
     }
 
     QPushButton *createSpeedButton(const QIcon &icon, QWidget *parent)
     {
         auto *button = new QPushButton(icon, {}, parent);
+        button->setObjectName(u"statusSpeedButton"_s);
         button->setCursor(Qt::PointingHandCursor);
         button->setFlat(true);
         button->setFocusPolicy(Qt::NoFocus);
-        button->setMinimumWidth(200);
-        button->setStyleSheet(u"text-align: left;"_s);
+        button->setMinimumWidth(155);
+        button->setStyleSheet(u"text-align: left; padding: 2px 8px; border-radius: 4px;"_s);
         return button;
     }
 }
@@ -68,13 +70,7 @@ namespace
 StatusBar::StatusBar(QWidget *parent)
     : QStatusBar(parent)
 {
-    QString styleSheet = u"QWidget { margin: 0; }"_s;
-#ifndef Q_OS_MACOS
-    // Redefining global stylesheet breaks certain elements on mac like tabs.
-    // Qt checks whether the stylesheet class inherits("QMacStyle") and this becomes false.
-    styleSheet += u"QStatusBar::item { border-width: 0; }";
-#endif
-    setStyleSheet(styleSheet);
+    setSizeGripEnabled(false);
 
     const auto *session = BitTorrent::Session::instance();
     connect(session, &BitTorrent::Session::speedLimitModeChanged, this, &StatusBar::updateAltSpeedsBtn);
