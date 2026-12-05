@@ -48,6 +48,8 @@ add_library(qbt_gui STATIC
     advancedsettings.h
     autoexpandabledialog.h
     banlistoptionsdialog.h
+    clouddrive/clouddriveservice.h
+    clouddrive/clouddrivewidget.h
     color.h
     colorscheme.h
     cookiesdialog.h
@@ -161,6 +163,8 @@ add_library(qbt_gui STATIC
     advancedsettings.cpp
     autoexpandabledialog.cpp
     banlistoptionsdialog.cpp
+    clouddrive/clouddriveservice.cpp
+    clouddrive/clouddrivewidget.cpp
     cookiesdialog.cpp
     cookiesmodel.cpp
     deletionconfirmationdialog.cpp
@@ -271,6 +275,7 @@ target_include_directories(qbt_gui PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(qbt_gui
     PRIVATE
         qbt_base
+        Qt::Network
     PUBLIC
         Qt::Gui
         Qt::Widgets

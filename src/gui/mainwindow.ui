@@ -114,6 +114,7 @@
     <addaction name="actionSpeedInTitleBar"/>
     <addaction name="separator"/>
     <addaction name="actionSearchWidget"/>
+    <addaction name="actionCloudDrive"/>
     <addaction name="menuLog"/>
     <addaction name="separator"/>
     <addaction name="actionStatistics"/>
@@ -498,6 +499,14 @@
    </property>
    <property name="toolTip">
     <string>Manage installed plugins</string>
+   </property>
+  </action>
+  <action name="actionCloudDrive">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>云盘 (&amp;Cloud Drive)</string>
    </property>
   </action>
  </widget>

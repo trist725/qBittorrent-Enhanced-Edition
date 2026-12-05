@@ -78,6 +78,7 @@
 #include "base/version.h"
 #include "aboutdialog.h"
 #include "autoexpandabledialog.h"
+#include "clouddrive/clouddrivewidget.h"
 #include "cookiesdialog.h"
 #include "desktopintegration.h"
 #include "downloadfromurldialog.h"
@@ -147,6 +148,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     , m_preventTimer {new QTimer(this)}
     , m_storeExecutionLogEnabled {EXECUTIONLOG_SETTINGS_KEY(u"Enabled"_s)}
     , m_storeDownloadTrackerFavicon {SETTINGS_KEY(u"DownloadTrackerFavicon"_s)}
+    , m_storeCloudDriveEnabled {SETTINGS_KEY(u"CloudDriveEnabled"_s)}
     , m_storeExecutionLogTypes {EXECUTIONLOG_SETTINGS_KEY(u"Types"_s), Log::MsgType::ALL}
 #ifdef Q_OS_MACOS
     , m_badger {std::make_unique<MacUtils::Badger>()}
@@ -199,6 +201,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_ui->menuLog->setIcon(UIThemeManager::instance()->getIcon(u"help-contents"_s));
     m_ui->actionCheckForUpdates->setIcon(UIThemeManager::instance()->getIcon(u"view-refresh"_s));
     m_ui->actionOpenDestinationFolder->setIcon(UIThemeManager::instance()->getIcon(u"directory"_s, u"folder"_s));
+    m_ui->actionCloudDrive->setIcon(UIThemeManager::instance()->getIcon(u"network-server"_s, u"folder-remote"_s));
 
     m_ui->actionPauseSession->setVisible(!BitTorrent::Session::instance()->isPaused());
     m_ui->actionResumeSession->setVisible(BitTorrent::Session::instance()->isPaused());
@@ -399,6 +402,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_ui->actionRSSReader->setChecked(false);
     m_ui->actionRSSReader->setVisible(false);
     m_ui->actionSearchWidget->setChecked(pref->isSearchEnabled());
+    m_ui->actionCloudDrive->setChecked(m_storeCloudDriveEnabled.get(true));
     m_ui->actionExecutionLogs->setChecked(isExecutionLogEnabled());
 
     const Log::MsgTypes flags = executionLogMsgTypes();
@@ -408,6 +412,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_ui->actionCriticalMessages->setChecked(flags.testFlag(Log::CRITICAL));
 
     displayRSSTab(false);
+    displayCloudDriveTab(m_ui->actionCloudDrive->isChecked());
     on_actionExecutionLogs_triggered(m_ui->actionExecutionLogs->isChecked());
     on_actionNormalMessages_triggered(m_ui->actionNormalMessages->isChecked());
     on_actionInformationMessages_triggered(m_ui->actionInformationMessages->isChecked());
@@ -809,6 +814,39 @@ void MainWindow::displaySearchTab(bool enable)
     }
 }
 
+void MainWindow::displayCloudDriveTab(const bool enable)
+{
+    m_storeCloudDriveEnabled = enable;
+    if (enable)
+    {
+        if (!m_cloudDriveWidget)
+        {
+            m_cloudDriveWidget = new CloudDriveWidget(this);
+            m_tabs->addTab(m_cloudDriveWidget,
+#ifndef Q_OS_MACOS
+                UIThemeManager::instance()->getIcon(u"network-server"_s, u"folder-remote"_s),
+#endif
+                tr("云盘"));
+            connect(m_cloudDriveWidget, &CloudDriveWidget::activeDownloadCountChanged, this, [this](const int activeCount)
+            {
+                if (!m_cloudDriveWidget || !m_tabs)
+                    return;
+                const int idx = m_tabs->indexOf(m_cloudDriveWidget);
+                if (idx >= 0)
+                {
+                    m_tabs->setTabText(idx, (activeCount > 0)
+                        ? tr("云盘 (%1)").arg(activeCount)
+                        : tr("云盘"));
+                }
+            });
+        }
+    }
+    else
+    {
+        delete m_cloudDriveWidget;
+    }
+}
+
 void MainWindow::toggleFocusBetweenLineEdits()
 {
     if (m_columnFilterEdit->hasFocus() && (m_propertiesWidget->tabBar()->currentIndex() == PropTabBar::FilesTab))
@@ -880,6 +918,7 @@ void MainWindow::cleanup()
     // delete RSSWidget explicitly to avoid crash in
     // handleRSSUnreadCountUpdated() at application shutdown
     delete m_rssWidget;
+    delete m_cloudDriveWidget;
 
     delete m_executableWatcher;
 
@@ -1232,7 +1271,8 @@ void MainWindow::closeEvent(QCloseEvent *e)
     {
         return torrent->isActive();
     });
-    if (pref->confirmOnExit() && hasActiveTorrents)
+    const bool hasActiveCloudDownloads = m_cloudDriveWidget && (m_cloudDriveWidget->activeDownloadCount() > 0);
+    if (pref->confirmOnExit() && (hasActiveTorrents || hasActiveCloudDownloads))
     {
         if (e->spontaneous() || m_forceExit)
         {
@@ -1663,6 +1703,11 @@ void MainWindow::on_actionSearchWidget_triggered()
     }
 
     displaySearchTab(m_ui->actionSearchWidget->isChecked());
+}
+
+void MainWindow::on_actionCloudDrive_triggered()
+{
+    displayCloudDriveTab(m_ui->actionCloudDrive->isChecked());
 }
 
 // Display an input dialog to prompt user for

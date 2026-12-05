@@ -47,6 +47,7 @@ class QTabWidget;
 class QTimer;
 
 class AboutDialog;
+class CloudDriveWidget;
 class DownloadFromURLDialog;
 class ExecutionLogWidget;
 class LineEdit;
@@ -148,6 +149,7 @@ private slots:
     void handleRSSUnreadCountUpdated(int count);
 
     void on_actionSearchWidget_triggered();
+    void on_actionCloudDrive_triggered();
     void on_actionRSSReader_triggered();
     void on_actionSpeedInTitleBar_triggered();
     void on_actionTopToolBar_triggered();
@@ -201,6 +203,7 @@ private:
     bool event(QEvent *e) override;
     void displayRSSTab(bool enable);
     void displaySearchTab(bool enable);
+    void displayCloudDriveTab(bool enable);
     void createTorrentTriggered(const Path &path);
     void showStatusBar(bool show);
     void showFiltersSidebar(bool show);
@@ -255,6 +258,7 @@ private:
     QAction *m_queueSeparatorMenu = nullptr;
     QSplitter *m_splitter = nullptr;
     QPointer<SearchWidget> m_searchWidget;
+    QPointer<CloudDriveWidget> m_cloudDriveWidget;
     QPointer<RSSWidget> m_rssWidget;
     QPointer<ExecutionLogWidget> m_executionLog;
     // Power Management
@@ -264,6 +268,7 @@ private:
 
     SettingValue<bool> m_storeExecutionLogEnabled;
     SettingValue<bool> m_storeDownloadTrackerFavicon;
+    SettingValue<bool> m_storeCloudDriveEnabled;
     CachedSettingValue<Log::MsgTypes> m_storeExecutionLogTypes;
 
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
